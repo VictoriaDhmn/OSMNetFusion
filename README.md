@@ -4,6 +4,8 @@
 
 **OSMNetFusion**: A **topologically-simplified** OSM network, where **tag-information** is preserved, enriched with additional (open!) data sources - designed to provide a streamlined, **multimodal** network. **The only input required is the location of interest.** 
 
+Raw OpenStreetMap networks can be difficult to use directly for multimodal network analysis. Intersections and parallel paths for different transport modes create a complex topology, while simplifying the network can lose useful OSM attributes. OSMNetFusion addresses this by simplifying the topology while combining and preserving link information, facilitating transport analyses.
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17485918.svg)](https://doi.org/10.5281/zenodo.17485918)
 
 - Idea
@@ -55,25 +57,66 @@ This is an example of the intial network (dark blue) and the resulting network (
 - **Location of Interest**: Specify using coordinates or the city's OSM name.
 - **Optional - Cycle path widths**: Cycle path widths based on an `.shp` file as a `.csv` file (`osmid, width_cycle_path`).
 
-## How to
+## Installation
 
-1. Clone the repository.
-2. Set the location in `configFile` (or use the default location). If necessary, modify other parameters or file paths.
-3. Do one of these:
-   - **Recommended**: See `Example_code.ipynb` on how to use this tool as a **package**. 
-   - **Alternative**: Run `runSimplification.py`. Note: set `network_data_dir = '../../network_data/'` in `configFile.py`.
+Python 3.12 is the supported target. Runtime dependencies are declared in `pyproject.toml` and installed automatically (Contextily, Fiona, GeoPandas, Matplotlib, NumPy, Osmium, OSMnx, Overpy, pandas, psutil, PyProj, Requests, scikit-learn, SciPy, and Shapely). Pytest is included in the Conda environment for running the tests.
 
-Runtime: approx. 10-20mins for a 9km2 area, if all steps are executed. As the steps build on each other, `p3_simplification` may be executed standalone, yet if `p1_getFurtherOSMData` is altered, the subsequent steps must be rerun. 
-In `runSimplification:main`:
-``` python
-    p1_getOSMNetwork.main()
-    p1_getFurtherOSMData.main(ptstops=False, amenities=True, buildings=True, landuse=True, retail=True, signals=True)
-    p1_getOtherData.main(elevation=False)
-    p2_enrichData.main(public_transport=True, cycle_path_width=False)
-    p3_simplification.main()
-    print("\nAll steps have been executed.")
+To create the Conda environment, run these commands from the repository root:
+
+```bash
+conda env create -f environment.yml
+conda activate osmnetfusion
 ```
-    
+
+Alternatively, install in a virtual environment:
+
+```bash
+git clone https://github.com/VictoriaDhmn/OSMNetFusion.git
+cd OSMNetFusion
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
+
+On Windows PowerShell, create and activate the environment with:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Then run the two `python -m pip` commands above. To use `Example_code.ipynb`, install the optional notebook dependencies into the same environment:
+
+```bash
+python -m pip install -e ".[notebook]"
+```
+
+## Usage
+
+Set the location and version in `src/osmnetfusion/configFile.py` (or use the defaults). From the repository root, run the full pipeline as a package:
+
+```bash
+python3.12 -m osmnetfusion.runSimplification
+```
+
+In Python or a notebook, use the package function:
+
+```python
+from osmnetfusion.runSimplification import runSimplification
+
+runSimplification()
+```
+
+See `Example_code.ipynb` for a notebook example. To run the script manually instead, run it from `src/osmnetfusion` and set `network_data_dir = '../../network_data/'` and `regional_data_dir = '../../regional_data/'` in `configFile.py`.
+
+By default, network inputs and outputs are saved under `network_data/<version>/`. The final simplified network is `p3_<version>_simplified.gpkg`; the default version is `Munich_TEST`. Additional regional input data is stored under `regional_data/`.
+
+Regional OSM data is cached per dataset in each city's `regional_data/<city>/osmnx/` folder. Mismatching metadata or missing output triggers a fresh query for that dataset. To refresh current data, remove that city's `metadata.json` and rerun the desired regional-data steps. Elevation data is cached in `network_data/<version>/add_data/metadata.json`. On first use, an existing elevation file is adopted only if its node IDs match the current network; matching data is then reused on later runs. Failed API batches are stored as missing values and marked partial so a later run retries only those nodes.
+
+Set `custom_OSM_date` in `configFile.py` to a date or ISO 8601 datetime to request a historical snapshot for API-backed OSM queries. Changing the date triggers fresh queries for cached datasets. 
+
+Runtime: approx. 10-20mins for a 9km2 area, if all steps are executed. As the steps build on each other, `p3_simplification` may be executed standalone, yet if `p1_getFurtherOSMData` is altered, the subsequent steps must be rerun.
 ---
 
 ## Methodology
@@ -199,7 +242,7 @@ To add new tags or attributes, follow these steps:
 
 ## Contact
 
-For any questions regarding OSMNetFusion, please reach out to Victoria Dahmen via [Email](https://www.mos.ed.tum.de/vt/mitarbeiter-innen/dahmen-victoria/), or [submit an issue](https://github.com/OSMNetFusion/issues) on GitHub
+For any questions regarding OSMNetFusion, please reach out to Victoria Dahmen via [email](https://www.mos.ed.tum.de/vt/mitarbeiter-innen/dahmen-victoria/), or [submit an issue](https://github.com/VictoriaDhmn/OSMNetFusion/issues) on GitHub.
 
 
 ## License
