@@ -4,13 +4,13 @@
 network_data/*
 !network_data/Munich_TEST
 !network_data/Munich_TEST/** 
-#regional_data/*
-#!regional_data/Munich/
-#!regional_data/Munich/osmnx/
-#!regional_data/Munich/osmnx/**
-#regional_data/Munich/other/
-#regional_data/Munich/osmnx/osmnx_PTStops_query.xml
-#regional_data/Munich/osmnx/osmnx_PTStops.gpkg
+regional_data/*
+!regional_data/Munich/
+!regional_data/Munich/osmnx/
+!regional_data/Munich/osmnx/**
+regional_data/Munich/other/
+regional_data/Munich/osmnx/osmnx_PTStops_query.xml
+regional_data/Munich/osmnx/osmnx_PTStops.gpkg
 
 # ignore entirely
 cache
