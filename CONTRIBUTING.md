@@ -16,4 +16,4 @@ Alternatively, follow the virtual-environment installation instructions in the R
 
 Please open an issue before proposing a substantial change. Pull requests should explain the change and include relevant tests. Run `python -m pytest` before submitting.
 
-For questions, contact the maintainer via [email](ldahmen@ethz.ch).
+For questions, contact the maintainer via ldahmen [at] ethz.ch.

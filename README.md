@@ -242,7 +242,7 @@ To add new tags or attributes, follow these steps:
 
 ## Contact
 
-For any questions regarding OSMNetFusion, please reach out to Victoria Dahmen via [email](https://www.mos.ed.tum.de/vt/mitarbeiter-innen/dahmen-victoria/), or [submit an issue](https://github.com/VictoriaDhmn/OSMNetFusion/issues) on GitHub.
+For any questions regarding OSMNetFusion, please reach out to Victoria Dahmen via ldahmen [at] ethz.ch, or [submit an issue](https://github.com/VictoriaDhmn/OSMNetFusion/issues) on GitHub.
 
 
 ## License
