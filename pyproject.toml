@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "OSMNetFusion"
+version = "0.0.1"
+description = "A tool to generate multimodal, topologically simplified OpenStreetMap networks."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+authors = [
+  {name = "Victoria Dahmen", email = "v.dahmen@tum.de"}
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+  "contextily>=1.6,<2",
+  "fiona>=1.10,<2",
+  "geopandas>=1.0,<2",
+  "matplotlib>=3.9,<4",
+  "numpy>=2.1,<3",
+  "osmium>=4,<5",
+  "osmnx>=1.9,<2",
+  "overpy>=0.7,<1",
+  "pandas>=2.2,<3",
+  "psutil>=6,<7",
+  "pyproj>=3.7,<4",
+  "requests>=2.32,<3",
+  "scikit-learn>=1.5,<2",
+  "scipy>=1.14,<2",
+  "shapely>=2,<3",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.4,<9"]
+notebook = ["ipykernel>=6,<8", "jupyter>=1,<2"]
+
+[project.urls]
+Homepage = "https://github.com/VictoriaDhmn/OSMNetFusion"
+Issues = "https://github.com/VictoriaDhmn/OSMNetFusion/issues"
+
+[project.scripts]
+runSimplification = "osmnetfusion.runSimplification:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
