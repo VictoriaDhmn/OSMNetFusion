@@ -116,7 +116,10 @@ Regional OSM data is cached per dataset in each city's `regional_data/<city>/osm
 
 Set `custom_OSM_date` in `configFile.py` to a date or ISO 8601 datetime to request a historical snapshot for API-backed OSM queries. Changing the date triggers fresh queries for cached datasets. 
 
+**External API limitations:** The public Overpass API has been frequently overloaded recently, so queries may need to be retried at different times. Open Elevation currently limits requests to 1,000 coordinates per day, which can leave gradient information incomplete. Missing elevations are cached and retried on a later run; an alternative elevation provider is being investigated.
+
 Runtime: approx. 10-20mins for a 9km2 area, if all steps are executed. As the steps build on each other, `p3_simplification` may be executed standalone, yet if `p1_getFurtherOSMData` is altered, the subsequent steps must be rerun.
+
 ---
 
 ## Methodology
