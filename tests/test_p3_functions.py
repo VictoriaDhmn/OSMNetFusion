@@ -8,6 +8,7 @@ import os
 import tempfile
 import json
 import math
+import warnings
 
 import osmnetfusion.p3_functions as p3
 
@@ -200,12 +201,13 @@ class TestGetBufferIntersections:
             'geometry': [LineString([(0, 0), (1, 1)]), LineString([(1, 0), (2, 1)])],
             'geom_buffered': [buffer1, buffer2]
         }
-        gdf_edges = gpd.GeoDataFrame(edges_data, crs='EPSG:4326')
+        gdf_edges = gpd.GeoDataFrame(edges_data, geometry='geometry', crs='EPSG:4326')
         
         result = p3.getBufferIntersections(gdf_edges)
         
         assert len(result) > 0
         assert 'osmid' in result.columns
+        assert gdf_edges.geometry.name == 'geometry'
 
 
 class TestClusterNodes:
@@ -386,6 +388,43 @@ class TestHelperFunctions:
         series = pd.Series(['1', '2', '3'])
         result = p3.listify(series, asInt=True)
         assert result == [1, 2, 3]
+
+    def test_listify_mixed_numeric_and_string_values(self):
+        series = pd.Series([2.5, 'unknown', 1.25])
+        assert p3.listify(series) == [1.25, 2.5, 'unknown']
+
+    def test_mean_or_nan_handles_empty_values_without_warning(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", RuntimeWarning)
+            result = p3._mean_or_nan([])
+
+        assert np.isnan(result)
+        assert not any(issubclass(warning.category, RuntimeWarning) for warning in caught)
+        assert p3._mean_or_nan([2, 4]) == 3
+
+    def test_link_replacement_avoids_pandas_downcasting_warning(self):
+        geometry = LineString([(0, 0), (1, 1)])
+        main_row = pd.Series(
+            {
+                "new_u": 1,
+                "new_v": 2,
+                "osmid": 123,
+                "geometry": geometry,
+                "geom_linear": geometry,
+                "empty_tag": "",
+            },
+            name=0,
+        )
+
+        with patch.object(p3, "AnEdge"):
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", FutureWarning)
+                link = p3.Link(None, main_row)
+
+        assert pd.isna(link.df.loc[0, "empty_tag"])
+        assert not any(
+            issubclass(warning.category, FutureWarning) for warning in caught
+        )
     
     def test_get_edge_dict(self):
         """Test getEdgeDict function"""

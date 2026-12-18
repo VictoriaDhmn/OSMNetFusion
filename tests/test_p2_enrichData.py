@@ -113,6 +113,7 @@ class TestImproveBikeEdges:
         assert result.loc[1, 'bike_access'] == 'bike_only'
         assert result.loc[1, 'u'] == 2
         assert result.loc[1, 'v'] == 1
+        assert result.crs == gdf_edges.crs
 
 
 class TestMergeSimilarColumns:
@@ -213,6 +214,43 @@ class TestAddGradient:
             assert result_edges.loc[0, 'height_difference'] is None
             assert result_edges.loc[0, 'gradient'] is None
             assert result_edges.loc[0, 'severity'] is None
+
+    def test_add_gradient_skips_edges_with_missing_endpoint_elevation(self):
+        nodes_data = {
+            'geometry': [Point(0, 0), Point(1, 1), Point(2, 2)],
+            'osmid': [1, 2, 3]
+        }
+        gdf_nodes = gpd.GeoDataFrame(nodes_data, crs='EPSG:4326')
+        edges_data = {
+            'u': [1, 2, 1],
+            'v': [2, 3, 3],
+            'key': [0, 0, 0],
+            'geometry': [
+                LineString([(0, 0), (1, 1)]),
+                LineString([(1, 1), (2, 2)]),
+                LineString([(0, 0), (2, 2)])
+            ],
+            'length': [1, 1, 2]
+        }
+        gdf_edges = gpd.GeoDataFrame(edges_data, crs='EPSG:4326')
+        elevation_data = [
+            {'idx': 0, 'elevation': 100},
+            {'idx': 1, 'elevation': None},
+            {'idx': 2, 'elevation': 150}
+        ]
+
+        with patch('builtins.open', mock_open(read_data=str(elevation_data))):
+            with patch('os.path.isfile', return_value=True):
+                result_nodes, result_edges = p2.add_gradient(
+                    gdf_nodes, gdf_edges, 'partial_elevations.json'
+                )
+
+        assert pd.isna(result_nodes.loc[1, 'elevation'])
+        assert pd.isna(result_edges.loc[0, 'gradient'])
+        assert pd.isna(result_edges.loc[1, 'gradient'])
+        assert result_edges.loc[2, 'height_difference'] == 50
+        assert result_edges.loc[2, 'gradient'] == 25
+        assert result_edges.loc[2, 'severity'] == 1250
 
 class TestAddCyclePathWidth:
     """Test cases for add_cycle_path_width function"""
