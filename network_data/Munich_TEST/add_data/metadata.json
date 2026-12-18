@@ -1,0 +1,24 @@
+{
+  "datasets": {
+    "elevation": {
+      "file": "Munich_TEST_elevations.json",
+      "identity": {
+        "network": {
+          "bounds": [
+            11.5551963,
+            48.1236247,
+            11.5955938,
+            48.1505922
+          ],
+          "crs": "EPSG:4326",
+          "file": "p1_Munich_TEST_osmnx.gpkg",
+          "node_count": 10036
+        },
+        "provider": "open-elevation"
+      },
+      "missing_node_count": 8036,
+      "status": "partial"
+    }
+  },
+  "schema_version": 1
+}

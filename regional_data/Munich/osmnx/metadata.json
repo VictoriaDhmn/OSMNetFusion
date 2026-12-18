@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "city": "Munich",
+  "seed_note": "Existing files marked complete were assumed to match current config. Their actual OSM snapshot and retrieval dates are unknown.",
+  "datasets": {
+    "bike_amenities": {
+      "status": "complete",
+      "identity": {
+        "snapshot_date": "current",
+        "place": {"city": "Munich", "country": "Germany"},
+        "tags": {"amenity": ["bicycle_parking", "bicycle_repair_station", "bicycle_rental"], "vending": ["bicycle_tube"]},
+        "columns": ["amenity", "bicycle_parking", "bike_ride", "capacity", "covered", "geometry", "operator", "network"],
+        "source": "osmnx"
+      },
+      "file": "osmnx_bicycle_amenities.gpkg"
+    },
+    "buildings": {
+      "status": "complete",
+      "identity": {
+        "snapshot_date": "current",
+        "place": {"city": "Munich", "country": "Germany"},
+        "tags": {"building": true},
+        "columns": ["building", "geometry", "height", "est_height"],
+        "source": "osmnx"
+      },
+      "file": "osmnx_buildings.gpkg"
+    },
+    "green_landuse": {
+      "status": "complete",
+      "identity": {
+        "snapshot_date": "current",
+        "place": {"city": "Munich", "country": "Germany"},
+        "tags": {"landuse": ["allotments", "animal_keeping", "apiary", "cemetery", "farmland", "farmyard", "flowerbed", "forest", "grass", "green", "orchard", "village_green", "vineyard", "greenfield", "greenhouse_horticulture", "landfill", "meadow"], "leisure": ["garden", "nature_reserve", "park", "pitch"], "natural": true, "waterway": ["river", "stream", "tidal_channel", "canal", "ditch"]},
+        "columns": ["geometry", "landuse", "leisure", "natural"],
+        "source": "osmnx"
+      },
+      "file": "osmnx_landuse_leisure_natural.gpkg"
+    },
+    "retail": {
+      "status": "complete",
+      "identity": {
+        "snapshot_date": "current",
+        "place": {"city": "Munich", "country": "Germany"},
+        "tags": {"landuse": ["commercial", "retail"], "shop": true, "amenity": ["marketplace", "mall", "bank", "restaurant", "cafe", "fast_food", "bar", "pub", "cinema", "theatre"], "building": ["retail", "supermarket", "shopping_center"]},
+        "columns": ["geometry", "landuse", "shop", "amenity", "building"],
+        "source": "osmnx"
+      },
+      "file": "osmnx_landuse_retail.gpkg"
+    },
+    "traffic_signals": {
+      "status": "complete",
+      "identity": {
+        "snapshot_date": "current",
+        "place": {"city": "Munich", "country": "Germany"},
+        "tags": {"highway": "traffic_signals"},
+        "columns": ["id", "@id", "highway", "crossing", "bicycle", "traffic_signals", "traffic_signals:direction", "traffic_signals:operating_times", "geometry"],
+        "source": "osmnx"
+      },
+      "file": "osmnx_traffic_signals.gpkg"
+    },
+    "pt_stops": {
+      "status": "missing",
+      "identity": {
+        "snapshot_date": "current",
+        "place": "München",
+        "tags": {"routes": ["bus", "tram", "trolleybus"], "admin_levels": [6, 8]},
+        "columns": ["geometry", "name", "osmid", "public_transport", "highway", "railway", "station"],
+        "source": "overpass",
+        "requested_snapshot_date": "current",
+        "manual_file": null,
+        "boundary_source": "current_geocoder"
+      },
+      "file": "osmnx_PTStops.gpkg"
+    }
+  },
+  "unmanaged_files": [
+    {
+      "file": "osmnx_PTRoutes.gpkg",
+      "reason": "Not the configured pt_stops_filepath."
+    }
+  ]
+}
