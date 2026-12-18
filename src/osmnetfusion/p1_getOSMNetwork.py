@@ -26,6 +26,10 @@ import osmnx as ox
 import matplotlib.pyplot as plt
 import numpy as np
 import contextily as ctx
+if __package__:
+    from .osm_utils import normalize_osm_date
+else:
+    from osm_utils import normalize_osm_date
 
 # FUNCTIONS ###################################################################################
 
@@ -85,6 +89,7 @@ def make_plot(edgeGeometries, nodes, edgeColor='black', title=None):
         @title: str, title of the plot
     """
     ax = edgeGeometries.plot(figsize=(10, 10), color=edgeColor, linewidth=0.3)
+    ax.set_aspect('equal', adjustable='box')
     plt.title(title)
     try:  # regular nodes
         plt.scatter([a.x for a in nodes.geometry], [a.y for a in nodes.geometry], color='red', s=4)
@@ -92,14 +97,13 @@ def make_plot(edgeGeometries, nodes, edgeColor='black', title=None):
         nodes.plot(ax=ax, color='red', linewidth=0.3)
     ax.axes.get_xaxis().set_visible(False);
     ax.axes.get_yaxis().set_visible(False);
-    ax.axis('equal')
     ctx.add_basemap(ax, crs='EPSG:4326', source=ctx.providers.OpenStreetMap.Mapnik)
     plt.show()
 
 def main(configFile):
     version = configFile.version
     boundary_mode = configFile.boundary_mode
-    custom_OSM_date = configFile.custom_OSM_date
+    custom_OSM_date = normalize_osm_date(configFile.custom_OSM_date)
     if custom_OSM_date:
         ox.settings.overpass_settings = '[out:json][timeout:{timeout}][date:"' + custom_OSM_date + '"]{maxsize}'
     

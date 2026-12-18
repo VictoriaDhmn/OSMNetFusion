@@ -356,12 +356,12 @@ def getBufferIntersections(edges,col='geom_buffered'):
     edges['geometry_orig'] = edges.geometry
 
     # check if polygon crosses or contains an edge - faster - one row per intersection, thus gdf2 longer than gdf
-    edges.geometry = edges[col]
+    edges['geometry'] = edges[col]
     gdf_intersections = gpd.sjoin(edges[['osmid','geometry']], edges, predicate='intersects', how='right',lsuffix='i')
     gdf_intersections = gdf_intersections.drop(columns=['index_i']).rename(columns={'osmid_right':'osmid'})
     
-    edges.geometry = edges.geometry_orig
-    gdf_intersections.geometry = gdf_intersections.geometry_orig
+    edges['geometry'] = edges.geometry_orig
+    gdf_intersections['geometry'] = gdf_intersections.geometry_orig
     gdf_intersections = gdf_intersections.drop_duplicates()
     
     # the values of the data entry belong to 'osmid', not osmid_i
@@ -1215,7 +1215,14 @@ def listify(theList,asInt=False):
         return l
     if asInt==True:
         l = [int(a) for a in l] # [int(a) if a!=0 else None for a in l]
-    l = sorted(list(set(l)))
+    unique_values = set(l)
+    l = sorted(
+        unique_values,
+        key=lambda value: (
+            0 if isinstance(value, (int, float, np.number)) else 1,
+            float(value) if isinstance(value, (int, float, np.number)) else str(value),
+        ),
+    )
     return l
 
 def getEdgeDict(links, modes=['walk','bike','motorized']):
@@ -1276,11 +1283,12 @@ def make_plot(edges,nodes,edgeColor='white',basemap=True,title=None,bounds=None,
         edges_subarea = gpd.GeoDataFrame(geometry=edges)
         nodes_subarea = gpd.GeoDataFrame(geometry=nodes)
     ax = edges_subarea.plot(figsize=(10,10),color=edgeColor,linewidth=0.3)
+    ax.set_aspect('equal', adjustable='box')
     try: # regular nodes
         plt.scatter([a.x for a in nodes_subarea],[a.y for a in nodes_subarea],color='red',s=6)
     except: # for buffered nodes
         nodes_subarea.plot(ax=ax,color='red',linewidth=0.3,markersize=7)
-    plt.title(title); ax.axes.get_xaxis().set_visible(False); ax.axes.get_yaxis().set_visible(False); ax.axis('equal')
+    plt.title(title); ax.axes.get_xaxis().set_visible(False); ax.axes.get_yaxis().set_visible(False)#; ax.axis('equal')
     if basemap:
         ctx.add_basemap(ax, crs='EPSG:4326', source=ctx.providers.OpenStreetMap.Mapnik)   
     
@@ -1473,6 +1481,10 @@ class Node():
         }
         return base
 
+def _mean_or_nan(values):
+    return np.mean(values) if values else np.nan
+
+
 class Link():
     """
     A class to represent a link object. A link object is a collection of edges that are parallel to each other.
@@ -1500,7 +1512,9 @@ class Link():
             angle_l1 = np.angle(complex(*(seg[1] - seg[0])), deg=True)
             self.df['bearing'] = angle_l1
 
-        self.df = self.df.replace('',np.nan)
+        with pd.option_context("future.no_silent_downcasting", True):
+            self.df = self.df.replace('',np.nan)
+        self.df = self.df.infer_objects(copy=False)
         
         # key information
         self.u = mainRow.new_u
@@ -1572,12 +1586,12 @@ class AnEdge():
         self.incline = [str(a) for a in self.subset.incline if str(a) in ['up','down']] # {'0%', '15%', "['up', 'down']", 'down', 'nan', 'up'}
         self.parking_left,self.parking_right = self.hasParking()
         
-        self.gradient = np.mean([float(a) for a in self.subset.gradient if (a is not None) and (a==a)]) 
-        self.height_difference = np.mean([float(a) for a in self.subset.height_difference if (a is not None) and (a==a)]) 
-        self.severity = np.mean([float(a) for a in self.subset.severity if (a is not None) and (a==a)]) 
-        self.green_ratio = np.mean([float(a) for a in self.df.green_ratio if (a is not None) and (a==a)])
-        self.retail_ratio = np.mean([float(a) for a in self.df.retail_ratio if (a is not None) and (a==a)])
-        self.building_ratio = np.mean([float(a) for a in self.df.building_ratio if (a is not None) and (a==a)])
+        self.gradient = _mean_or_nan([float(a) for a in self.subset.gradient if (a is not None) and (a==a)])
+        self.height_difference = _mean_or_nan([float(a) for a in self.subset.height_difference if (a is not None) and (a==a)])
+        self.severity = _mean_or_nan([float(a) for a in self.subset.severity if (a is not None) and (a==a)])
+        self.green_ratio = _mean_or_nan([float(a) for a in self.df.green_ratio if (a is not None) and (a==a)])
+        self.retail_ratio = _mean_or_nan([float(a) for a in self.df.retail_ratio if (a is not None) and (a==a)])
+        self.building_ratio = _mean_or_nan([float(a) for a in self.df.building_ratio if (a is not None) and (a==a)])
         
         # multiple values
         self.l_id = listify(self.subset.osmid,asInt=True)

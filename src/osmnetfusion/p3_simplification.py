@@ -87,7 +87,6 @@ def main(configFile=None):
 
     CFvisualize = configFile.visualize
     CFplot_bounds = configFile.plot_bounds
-    CFcrs = configFile.crs
     CFparallelized = configFile.parallelized
     CFp2_result_filepath = configFile.p2_result_filepath
     CFmaxAngleInitial = configFile.maxAngleInitial
@@ -107,14 +106,18 @@ def main(configFile=None):
     ############################################
     
     # load parameters
-    crs = CFcrs
     parallelized = CFparallelized
     plot_bounds = CFplot_bounds
     visualize = CFvisualize
 
-    # load network data and set crs
-    gdf_edges = gpd.read_file(CFp2_result_filepath, layer = 'edges',crs=crs)
-    gdf_nodes = gpd.read_file(CFp2_result_filepath, layer = 'nodes',crs=crs)
+    # load network data and use the CRS stored in the GeoPackage
+    gdf_edges = gpd.read_file(CFp2_result_filepath, layer='edges')
+    gdf_nodes = gpd.read_file(CFp2_result_filepath, layer='nodes')
+    if gdf_edges.crs is None:
+        raise ValueError(f"Edges layer in {CFp2_result_filepath} has no CRS")
+    if gdf_nodes.crs != gdf_edges.crs:
+        raise ValueError(f"Edges and nodes layers in {CFp2_result_filepath} have different CRS values")
+    crs = gdf_edges.crs
     make_plot(gdf_edges.geometry,gdf_nodes.geometry,bounds=None)
 
     ####################################
@@ -362,8 +365,8 @@ def main(configFile=None):
     start = time.time()
     ####################################
 
-    gdfNodes = getNodeDict(nodes)
-    gdfEdges = getEdgeDict(links)
+    gdfNodes = getNodeDict(nodes).set_crs(crs)
+    gdfEdges = getEdgeDict(links).set_crs(crs)
     
     # make edges ids (g_id) unique
     gdfEdges = gdfEdges.reset_index(drop=True)
@@ -406,7 +409,7 @@ def main(configFile=None):
     
     # update edge column types
     if CFgeom_col == 'geometry_reassigned':
-        gdfEdges.set_geometry(col='g_geo_rea',inplace=True)
+        gdfEdges.set_geometry(col='g_geo_rea',inplace=True,crs=crs)
     cols =  [c for c in gdfEdges.columns if (gdfEdges.dtypes[c]=='object')]
     if CFgeom_col == 'geometry_reassigned':
         cols.extend(['g_geo_lin']) 

@@ -203,9 +203,13 @@ def improve_bike_edges(gdf_edges):
         else:  # opposite edges already exists, so only update bike_access
             gdf_edges.loc[(gdf_edges.u == row.v) & (gdf_edges.v == row.u), 'bike_access'] = 'yes'
     print('Edges added (bc only oneway for cars and no edge in opposite direction)', len(to_add))
-    to_add = gpd.GeoDataFrame(to_add, index=range(len(gdf_edges), len(gdf_edges) + len(to_add)),
-                              columns=gdf_edges.columns)
-    gdf_edges = gpd.GeoDataFrame(pd.concat([gdf_edges, to_add]))
+    to_add = gpd.GeoDataFrame(
+        to_add,
+        index=range(len(gdf_edges), len(gdf_edges) + len(to_add)),
+        columns=gdf_edges.columns,
+        crs=gdf_edges.crs,
+    )
+    gdf_edges = gpd.GeoDataFrame(pd.concat([gdf_edges, to_add]), crs=gdf_edges.crs)
     print(f'gdf_edges shape after adding missing bike edges {gdf_edges.shape}')
     
     return gdf_edges
@@ -374,7 +378,10 @@ def add_elevation(gdf_nodes, input_file):
         elevations = eval(fp.readline())
     if elevations is None or len(elevations) == 0:
         raise ValueError('Missing elevation data')
+    gdf_nodes['elevation'] = None
     for e in elevations:
+        if e['idx'] not in gdf_nodes.index:
+            raise ValueError(f"Elevation data contains unknown node index: {e['idx']}")
         gdf_nodes.loc[e['idx'], 'elevation'] = e['elevation']
 
     rows_added = len(elevations)  # gdf_nodes['elevations'].count(axis=1)
@@ -393,18 +400,24 @@ def add_gradient(gdf_nodes, gdf_edges, elev_fp):
     """
     # get elevation
     gdf_nodes, elevAdded = add_elevation(gdf_nodes, elev_fp)
+    gdf_edges['height_difference'] = None
+    gdf_edges['gradient'] = None
+    gdf_edges['severity'] = None
     if elevAdded==False:
-        gdf_edges['height_difference'] = None
-        gdf_edges['gradient'] = None
-        gdf_edges['severity'] = None
         # gdf_edges['height_difference'] = gdf_edges['height_difference'].fillna('')
         # gdf_edges['gradient'] = gdf_edges['gradient'].fillna('')
         # gdf_edges['severity'] = gdf_edges['severity'].fillna('')
         return gdf_nodes, gdf_edges
 
     for edge in gdf_edges.itertuples():
-        height1 = gdf_nodes.loc[gdf_nodes['osmid'] == edge[1], 'elevation'].values[0]
-        height2 = gdf_nodes.loc[gdf_nodes['osmid'] == edge[2], 'elevation'].values[0]
+        node1 = gdf_nodes.loc[gdf_nodes['osmid'] == edge[1], 'elevation']
+        node2 = gdf_nodes.loc[gdf_nodes['osmid'] == edge[2], 'elevation']
+        if node1.empty or node2.empty:
+            continue
+        height1 = node1.iloc[0]
+        height2 = node2.iloc[0]
+        if pd.isna(height1) or pd.isna(height2):
+            continue
         if height1 >= height2:
             hdifference = height1 - height2
         else:
@@ -509,7 +522,7 @@ def add_bicycle_parking(gdf_edges, input_file):
         gdf_edges['amenity_nearby'] = ''
         return gdf_edges
     
-    gdf_cycle_parking = gpd.read_file(input_file, driver="GPKG")  # , layer='accidents'
+    gdf_cycle_parking = gpd.read_file(input_file, layer="Point")
     if gdf_cycle_parking.shape[0] == 0:
         raise ValueError('bicycle parking file is empty')
 

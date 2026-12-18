@@ -45,6 +45,9 @@ regional_data_dir = 'regional_data/' # '../../regional_data/'
 # ONLY ADJUST THE BELOW WHEN NECESSARY -----------------------------------
 # ------------------------------------------------------------------------
 
+# Optional OSM snapshot date: YYYY-MM-DD or an ISO 8601 datetime.
+custom_OSM_date = None
+
 # Place information used for OSM queries
 place = {"city": city_info['city'], "country": city_info['country']}
 
@@ -140,7 +143,7 @@ retail_filepath = regional_data_dir + f"{city_info['city']}/osmnx/osmnx_landuse_
 # -----------------traffic signals----------
 signals_cols = ['id','@id','highway','crossing','bicycle','traffic_signals','traffic_signals:direction','traffic_signals:operating_times','geometry']
 signals_tags = {"highway": "traffic_signals"}
-signals_filepath = regional_data_dir + f"{city_info['city']}/osmnx/osmnx_traffic_signals.geojson"
+signals_filepath = regional_data_dir + f"{city_info['city']}/osmnx/osmnx_traffic_signals.gpkg"
 
 # p1_getOtherData.py
 elev_filepath = network_data_dir + f"{version}/add_data/{version}_elevations.json"
