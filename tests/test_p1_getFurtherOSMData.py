@@ -1,3 +1,4 @@
+import json
 import pytest
 import numpy as np
 import geopandas as gpd
@@ -8,8 +9,44 @@ import osmnx as ox
 import overpy
 import os
 import tempfile
+from pathlib import Path
 
 import osmnetfusion.p1_getFurtherOSMData as p1
+
+
+def _write_output(filepath):
+    Path(filepath).parent.mkdir(parents=True, exist_ok=True)
+    Path(filepath).write_bytes(b"test output")
+
+
+def _mock_config(tmp_path, custom_OSM_date=None, manual=False):
+    output_dir = tmp_path / "regional_data" / "Munich" / "osmnx"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    config = Mock()
+    config.city_info = {"city": "Munich", "city_OSM": "Munich"}
+    config.place = {"city": "Munich", "country": "Germany"}
+    config.custom_OSM_date = custom_OSM_date
+    config.manual_OSM_PT_query = manual
+    config.manual_OSM_query_fp = str(tmp_path / "manual_query.osm")
+    config.pt_stops_tags = {"route": "bus"}
+    config.pt_stops_cols = ["name", "route"]
+    config.pt_stops_filepath = str(output_dir / "osmnx_PTStops.gpkg")
+    config.bike_amenities_tags = {"amenity": "bicycle_parking"}
+    config.bike_amenities_cols = ["name", "amenity"]
+    config.bike_amenities_filepath = str(output_dir / "osmnx_bicycle_amenities.gpkg")
+    config.building_tags = {"building": "yes"}
+    config.building_cols = ["name", "building"]
+    config.building_filepath = str(output_dir / "osmnx_buildings.gpkg")
+    config.green_landuse_tags = {"landuse": "grass"}
+    config.green_landuse_cols = ["name", "landuse"]
+    config.green_landuse_filepath = str(output_dir / "osmnx_landuse_leisure_natural.gpkg")
+    config.retail_tags = {"shop": "supermarket"}
+    config.retail_cols = ["name", "shop"]
+    config.retail_filepath = str(output_dir / "osmnx_landuse_retail.gpkg")
+    config.signals_tags = {"highway": "traffic_signals"}
+    config.signals_cols = ["name", "highway"]
+    config.signals_filepath = str(output_dir / "osmnx_traffic_signals.gpkg")
+    return config
 
 
 class TestGetCityBoundary:
@@ -105,11 +142,13 @@ class TestGeneratePTStopsAndRouteFile:
                         p1.generate_pt_stops_and_route_file(
                             place="Munich, Germany",
                             manual_query=None,
-                            output_file_stops="test_stops.gpkg"
+                            output_file_stops="test_stops.gpkg",
+                            custom_OSM_date="2023-01-01",
                         )
         
         # Check that overpass query was called
         mock_api.query.assert_called()
+        assert '[date:"2023-01-01T00:00:00Z"]' in mock_api.query.call_args.args[0]
     
     @patch('osmnetfusion.p1_getFurtherOSMData.get_city_boundary')
     def test_generate_pt_stops_and_route_file_with_manual_query(self, mock_get_boundary):
@@ -242,39 +281,18 @@ class TestGenerateObjectsFile:
 class TestMain:
     """Test cases for main function"""
     
-    def test_main_all_features_enabled(self):
+    def test_main_all_features_enabled(self, tmp_path):
         """Test main function with all features enabled"""
-        # Create mock config
-        mock_config = Mock()
-        mock_config.city_info = {'city_OSM': 'Munich, Germany'}
-        mock_config.place = 'Munich, Germany'
-        mock_config.custom_OSM_date = None
-        mock_config.pt_stops_tags = {'route': 'bus'}
-        mock_config.pt_stops_cols = ['name', 'route']
-        mock_config.pt_stops_filepath = "test_output/pt_stops.gpkg"
-        mock_config.manual_OSM_PT_query = False
-        mock_config.manual_OSM_query_fp = None
-        mock_config.bike_amenities_tags = {'amenity': 'bicycle_parking'}
-        mock_config.bike_amenities_cols = ['name', 'amenity']
-        mock_config.bike_amenities_filepath = "test_output/amenities.gpkg"
-        mock_config.building_tags = {'building': 'yes'}
-        mock_config.building_cols = ['name', 'building']
-        mock_config.building_filepath = "test_output/buildings.gpkg"
-        mock_config.green_landuse_tags = {'landuse': 'grass'}
-        mock_config.green_landuse_cols = ['name', 'landuse']
-        mock_config.green_landuse_filepath = "test_output/green_landuse.gpkg"
-        mock_config.retail_tags = {'shop': 'supermarket'}
-        mock_config.retail_cols = ['name', 'shop']
-        mock_config.retail_filepath = "test_output/retail.gpkg"
-        mock_config.signals_tags = {'highway': 'traffic_signals'}
-        mock_config.signals_cols = ['name', 'highway']
-        mock_config.signals_filepath = "test_output/signals.gpkg"
+        mock_config = _mock_config(tmp_path)
         
         # Mock all the functions
         with patch('osmnetfusion.p1_getFurtherOSMData.generate_pt_stops_and_route_file') as mock_pt:
             with patch('osmnetfusion.p1_getFurtherOSMData.generate_objects_file') as mock_objects:
                 with patch('osmnetfusion.p1_getFurtherOSMData.generate_landuse_file') as mock_landuse:
                     with patch('os.makedirs'):
+                        mock_pt.side_effect = lambda **kwargs: _write_output(kwargs["output_file_stops"])
+                        mock_objects.side_effect = lambda *args, **kwargs: _write_output(args[1])
+                        mock_landuse.side_effect = lambda *args, **kwargs: _write_output(args[1])
                         # Call main function
                         p1.main(mock_config)
                         
@@ -283,25 +301,17 @@ class TestMain:
                         assert mock_objects.call_count == 2  # amenities and signals
                         assert mock_landuse.call_count == 3  # buildings, green_landuse, retail
     
-    def test_main_selective_features(self):
+    def test_main_selective_features(self, tmp_path):
         """Test main function with selective features enabled"""
-        # Create mock config
-        mock_config = Mock()
-        mock_config.city_info = {'city_OSM': 'Munich, Germany'}
-        mock_config.place = 'Munich, Germany'
-        mock_config.custom_OSM_date = None
-        mock_config.pt_stops_filepath = "test_output/pt_stops.gpkg"
-        mock_config.bike_amenities_filepath = "test_output/amenities.gpkg"
-        mock_config.building_filepath = "test_output/buildings.gpkg"
-        mock_config.green_landuse_filepath = "test_output/green_landuse.gpkg"
-        mock_config.retail_filepath = "test_output/retail.gpkg"
-        mock_config.signals_filepath = "test_output/signals.gpkg"
+        mock_config = _mock_config(tmp_path)
         
         # Mock all the functions
         with patch('osmnetfusion.p1_getFurtherOSMData.generate_pt_stops_and_route_file') as mock_pt:
             with patch('osmnetfusion.p1_getFurtherOSMData.generate_objects_file') as mock_objects:
                 with patch('osmnetfusion.p1_getFurtherOSMData.generate_landuse_file') as mock_landuse:
                     with patch('os.makedirs'):
+                        mock_pt.side_effect = lambda **kwargs: _write_output(kwargs["output_file_stops"])
+                        mock_objects.side_effect = lambda *args, **kwargs: _write_output(args[1])
                         # Call main function with only PT stops and amenities
                         p1.main(mock_config, ptstops=True, amenities=True, 
                                buildings=False, landuse=False, retail=False, signals=False)
@@ -310,37 +320,65 @@ class TestMain:
                         mock_pt.assert_called_once()
                         mock_objects.assert_called_once()  # only amenities
                         mock_landuse.assert_not_called()
-    
-    def test_main_with_manual_osm_query(self):
+
+    def test_matching_manifest_does_not_skip_missing_dataset_file(self, tmp_path):
+        config = _mock_config(tmp_path)
+        with patch('osmnetfusion.p1_getFurtherOSMData.generate_objects_file') as mock_objects:
+            with patch('osmnetfusion.p1_getFurtherOSMData.generate_landuse_file') as mock_landuse:
+                mock_objects.side_effect = lambda *args, **kwargs: _write_output(args[1])
+                mock_landuse.side_effect = lambda *args, **kwargs: _write_output(args[1])
+                kwargs = {
+                    "ptstops": False,
+                    "amenities": True,
+                    "buildings": True,
+                    "landuse": False,
+                    "retail": False,
+                    "signals": False,
+                }
+                p1.main(config, **kwargs)
+
+                manifest_path = Path(config.pt_stops_filepath).parent / "metadata.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                assert "size_bytes" not in manifest["datasets"]["bike_amenities"]
+                assert "created_at" not in manifest
+
+                Path(config.bike_amenities_filepath).unlink()
+                mock_objects.reset_mock()
+                mock_landuse.reset_mock()
+                p1.main(config, **kwargs)
+
+        mock_objects.assert_called_once()
+        mock_landuse.assert_not_called()
+
+    def test_main_with_manual_osm_query(self, tmp_path):
         """Test main function with manual OSM query"""
-        # Create mock config
-        mock_config = Mock()
-        mock_config.city_info = {'city_OSM': 'Munich, Germany'}
-        mock_config.place = 'Munich, Germany'
-        mock_config.custom_OSM_date = None
-        mock_config.manual_OSM_PT_query = True
-        mock_config.manual_OSM_query_fp = "manual_query.pbf"
-        mock_config.pt_stops_filepath = "test_output/pt_stops.gpkg"
-        mock_config.bike_amenities_filepath = "test_output/amenities.gpkg"
-        mock_config.building_filepath = "test_output/buildings.gpkg"
-        mock_config.green_landuse_filepath = "test_output/green_landuse.gpkg"
-        mock_config.retail_filepath = "test_output/retail.gpkg"
-        mock_config.signals_filepath = "test_output/signals.gpkg"
+        mock_config = _mock_config(tmp_path, manual=True)
         
         # Mock all the functions
         with patch('osmnetfusion.p1_getFurtherOSMData.generate_pt_stops_and_route_file') as mock_pt:
             with patch('osmnetfusion.p1_getFurtherOSMData.generate_objects_file'):
                 with patch('osmnetfusion.p1_getFurtherOSMData.generate_landuse_file'):
                     with patch('os.makedirs'):
+                        mock_pt.side_effect = lambda **kwargs: _write_output(kwargs["output_file_stops"])
                         # Call main function
-                        p1.main(mock_config)
+                        p1.main(
+                            mock_config,
+                            ptstops=True,
+                            amenities=False,
+                            buildings=False,
+                            landuse=False,
+                            retail=False,
+                            signals=False,
+                        )
                         
                         # Check that PT function was called with manual query
-                        mock_pt.assert_called_once_with(
-                            place='Munich, Germany',
-                            manual_query="manual_query.pbf",
-                            output_file_stops="test_output/pt_stops.gpkg"
-                        )
+                        mock_pt.assert_called_once()
+                        assert mock_pt.call_args.kwargs["place"] == "Munich"
+                        assert mock_pt.call_args.kwargs["manual_query"] == mock_config.manual_OSM_query_fp
+                        assert Path(mock_pt.call_args.kwargs["output_file_stops"]).parent == Path(
+                            mock_config.pt_stops_filepath
+                        ).parent
+                        assert mock_pt.call_args.kwargs["custom_OSM_date"] is None
 
 class TestIntegration:
     """Integration tests for the module"""
@@ -362,29 +400,28 @@ class TestIntegration:
         assert isinstance(boundary, Polygon)
         assert boundary.bounds == (11.5, 48.1, 11.6, 48.2)
     
-    def test_settings_restoration(self):
+    def test_settings_restoration(self, tmp_path):
         """Test that OSM settings are properly restored after main function"""
         original_settings = ox.settings.overpass_settings
-        
-        mock_config = Mock()
-        mock_config.city_info = {'city_OSM': 'Munich, Germany'}
-        mock_config.place = 'Munich, Germany'
-        mock_config.custom_OSM_date = "2023-01-01"
-        mock_config.pt_stops_filepath = "test_output/pt_stops.gpkg"
-        mock_config.bike_amenities_filepath = "test_output/amenities.gpkg"
-        mock_config.building_filepath = "test_output/buildings.gpkg"
-        mock_config.green_landuse_filepath = "test_output/green_landuse.gpkg"
-        mock_config.retail_filepath = "test_output/retail.gpkg"
-        mock_config.signals_filepath = "test_output/signals.gpkg"
-        
-        with patch('osmnetfusion.p1_getFurtherOSMData.generate_pt_stops_and_route_file'):
-            with patch('osmnetfusion.p1_getFurtherOSMData.generate_objects_file'):
-                with patch('osmnetfusion.p1_getFurtherOSMData.generate_landuse_file'):
-                    with patch('os.makedirs'):
-                        p1.main(mock_config)
+        mock_config = _mock_config(tmp_path, custom_OSM_date="2023-01-01")
+        observed_settings = []
+
+        def write_landuse(*args, **kwargs):
+            observed_settings.append(ox.settings.overpass_settings)
+            _write_output(args[1])
+
+        with patch('osmnetfusion.p1_getFurtherOSMData.generate_pt_stops_and_route_file') as mock_pt:
+            with patch('osmnetfusion.p1_getFurtherOSMData.generate_objects_file') as mock_objects:
+                with patch('osmnetfusion.p1_getFurtherOSMData.generate_landuse_file') as mock_landuse:
+                    mock_pt.side_effect = lambda **kwargs: _write_output(kwargs["output_file_stops"])
+                    mock_objects.side_effect = lambda *args, **kwargs: _write_output(args[1])
+                    mock_landuse.side_effect = write_landuse
+                    p1.main(mock_config)
         
         # Check that settings were restored
         assert ox.settings.overpass_settings == original_settings
+        assert observed_settings
+        assert all('[date:"2023-01-01T00:00:00Z"]' in setting for setting in observed_settings)
 
 
 if __name__ == "__main__":

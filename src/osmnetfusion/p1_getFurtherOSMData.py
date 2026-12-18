@@ -42,6 +42,12 @@ Outputs:
 """
 
 # %%
+import json
+import os
+import tempfile
+import warnings
+from datetime import datetime, timezone
+
 import osmnx as ox
 import overpy
 import shapely as sh
@@ -49,8 +55,124 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 import contextily as ctx
 import osmium
+if __package__:
+    from .osm_utils import normalize_osm_date
+else:
+    from osm_utils import normalize_osm_date
 
 # FUNCTIONS ##################################################################################
+
+def _load_regional_manifest(filepath, city):
+    """Load and validate a city's regional-data cache manifest """
+    if os.path.exists(filepath):
+        with open(filepath, encoding="utf-8") as manifest_file:
+            manifest = json.load(manifest_file)
+        if (
+            not isinstance(manifest, dict)
+            or manifest.get("schema_version") != 1
+            or not isinstance(manifest.get("datasets"), dict)
+            or not all(isinstance(entry, dict) for entry in manifest["datasets"].values())
+        ):
+            raise ValueError(f"Unsupported or invalid regional data manifest: {filepath}")
+        if manifest.get("city") != city:
+            raise ValueError(f"Regional data manifest city does not match config: {filepath}")
+        return manifest
+    return {"schema_version": 1, "city": city, "datasets": {}}
+
+
+def _write_regional_manifest(filepath, manifest):
+    """Write a regional-data cache manifest """
+    directory = os.path.dirname(filepath) or "."
+    os.makedirs(directory, exist_ok=True)
+    temporary_filepath = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=directory,
+            prefix=".regional-metadata-",
+            suffix=".tmp",
+            delete=False,
+        ) as manifest_file:
+            temporary_filepath = manifest_file.name
+            json.dump(manifest, manifest_file, indent=2, sort_keys=True)
+            manifest_file.write("\n")
+        os.replace(temporary_filepath, filepath)
+    finally:
+        if temporary_filepath and os.path.exists(temporary_filepath):
+            os.remove(temporary_filepath)
+
+
+def _is_dataset_cached(manifest, dataset, identity, filepath):
+    """Check whether a complete matching regional dataset is cached """
+    entry = manifest["datasets"].get(dataset)
+    if (
+        not entry
+        or entry.get("status") != "complete"
+        or entry.get("identity") != identity
+        or entry.get("file") != os.path.basename(filepath)
+    ):
+        return False
+
+    try:
+        return os.path.getsize(filepath) > 0
+    except FileNotFoundError:
+        return False
+
+
+def _run_cached_dataset(manifest, manifest_filepath, dataset, identity, filepath, generate):
+    """Reuse a matching dataset cache or generate and replace it."""
+    if _is_dataset_cached(manifest, dataset, identity, filepath):
+        print(f"Using cached regional data for {dataset}: {filepath}")
+        return
+
+    directory = os.path.dirname(filepath) or "."
+    os.makedirs(directory, exist_ok=True)
+    suffix = os.path.splitext(filepath)[1]
+    temporary_filepath = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=directory,
+            prefix=f".{os.path.basename(filepath)}.",
+            suffix=suffix,
+            delete=True,
+        ) as temporary_file:
+            temporary_filepath = temporary_file.name
+        generate(temporary_filepath)
+
+        if not os.path.isfile(temporary_filepath) or os.path.getsize(temporary_filepath) == 0:
+            raise RuntimeError(
+                f"Regional data generation did not create an output file for {dataset}: {filepath}"
+            )
+
+        if dataset in manifest["datasets"]:
+            del manifest["datasets"][dataset]
+            _write_regional_manifest(manifest_filepath, manifest)
+
+        os.replace(temporary_filepath, filepath)
+        manifest["datasets"][dataset] = {
+            "status": "complete",
+            "identity": identity,
+            "file": os.path.basename(filepath),
+            "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        _write_regional_manifest(manifest_filepath, manifest)
+    finally:
+        if temporary_filepath and os.path.exists(temporary_filepath):
+            os.remove(temporary_filepath)
+
+
+def _regional_identity(snapshot_date, place, tags, columns, source, **extra):
+    """Build the cache identity for a regional OSM dataset."""
+    return {
+        "snapshot_date": snapshot_date or "current",
+        "place": place,
+        "tags": tags,
+        "columns": columns,
+        "source": source,
+        **extra,
+    }
+
 
 def get_city_boundary(place):
     """
@@ -72,7 +194,7 @@ def get_city_boundary(place):
     boundary = sh.geometry.box(*boundary.total_bounds)
     return boundary 
 
-def generate_pt_stops_and_route_file(place, manual_query, output_file_stops):
+def generate_pt_stops_and_route_file(place, manual_query, output_file_stops, custom_OSM_date=None):
     """
     Generates files with info on public transport routes and stops.
     Args:
@@ -80,6 +202,8 @@ def generate_pt_stops_and_route_file(place, manual_query, output_file_stops):
         @manual_query: str, filepath to manual query (only if data is too large for API, else None)
         @output_file: str, filepath to save the output
     """
+    custom_OSM_date = normalize_osm_date(custom_OSM_date)
+
     # extract the boundary of the city using the link provided: link_OSM_city
     boundary = get_city_boundary(place)
 
@@ -149,8 +273,10 @@ def generate_pt_stops_and_route_file(place, manual_query, output_file_stops):
                     "geometry": geometry,
                 })
     else:
+        date_setting = f'[date:"{custom_OSM_date}"];' if custom_OSM_date else ""
         try:
-            query = f"""area["name"="{place}"]["admin_level"="6"]->.searchArea;
+            query = f"""{date_setting}
+                area["name"="{place}"]["admin_level"="6"]->.searchArea;
                 relation["type"="route"]["route"~"{modes}"](area.searchArea);
                 out body;
                 >;
@@ -159,7 +285,8 @@ def generate_pt_stops_and_route_file(place, manual_query, output_file_stops):
             api = overpy.Overpass()
             result = api.query(query)
             if len(result.relations) == 0:
-                query = f"""area["name"="{place}"]["admin_level"="8"]->.searchArea;
+                query = f"""{date_setting}
+                    area["name"="{place}"]["admin_level"="8"]->.searchArea;
                     relation["type"="route"]["route"~"{modes}"](area.searchArea);
                     out body;
                     >;
@@ -167,7 +294,7 @@ def generate_pt_stops_and_route_file(place, manual_query, output_file_stops):
                     """
                 result = api.query(query)
             if len(result.relations) == 0:
-                raise Exception("No public transport routes found.")
+                raise ValueError("No public transport routes found.")
             print("Relations: ", len(result.relations))
             stops = []
             for relation in result.relations:
@@ -198,7 +325,7 @@ def generate_pt_stops_and_route_file(place, manual_query, output_file_stops):
                         "to": tags.get("to", None),
                         "geometry": geometry,
                     })
-        except:
+        except overpy.exception.OverPyException:
             print(f"Overpass query is too large for the API.")
             print('##################################################')
             print('1. Please open this link: https://overpass-turbo.eu/')
@@ -210,7 +337,7 @@ def generate_pt_stops_and_route_file(place, manual_query, output_file_stops):
             print('4. In configFile, set the manual_OSM_query=True.')
             print('5. Rerun this script.')
             print('##################################################')
-            return
+            raise
     
     # process the result
     if len(stops) > 0:
@@ -290,10 +417,10 @@ def generate_objects_file(place, output_file, tags, cols=None, objects='objects'
 
 def main(configFile, ptstops=True, amenities=True, buildings=True, landuse=True, retail=True, signals=True):
     city_OSM = configFile.city_info['city_OSM']
+    city = configFile.city_info.get('city', city_OSM)
     place = configFile.place
-    custom_OSM_date = configFile.custom_OSM_date
-    if custom_OSM_date:
-        ox.settings.overpass_settings = '[out:json][timeout:{timeout}][date:"' + custom_OSM_date + '"]{maxsize}'
+    custom_OSM_date = normalize_osm_date(configFile.custom_OSM_date)
+    previous_overpass_settings = ox.settings.overpass_settings
     
     stops_tags = configFile.pt_stops_tags
     stops_cols = configFile.pt_stops_cols
@@ -317,27 +444,108 @@ def main(configFile, ptstops=True, amenities=True, buildings=True, landuse=True,
     signals_cols = configFile.signals_cols
     signals_fp = configFile.signals_filepath
     
-    import os
     output_directory = os.path.dirname(stops_fp)
-    if not os.path.exists(output_directory):
-        os.makedirs(output_directory)
-    if ptstops:
-        generate_pt_stops_and_route_file(place=city_OSM, manual_query=manual_OSM_query, output_file_stops=stops_fp)
-    if amenities:
-        generate_objects_file(place, amenities_fp, amenities_tags, cols=amenities_cols, objects='bike_amenities')
-    if buildings:
-        generate_landuse_file(place, buildings_fp, buildings_tags, buildings_cols)
-    if signals:
-        generate_objects_file(place, signals_fp, signals_tags, cols=signals_cols, objects='traffic signals')
+    os.makedirs(output_directory or ".", exist_ok=True)
+    manifest_filepath = os.path.join(output_directory, "metadata.json")
+    manifest = _load_regional_manifest(manifest_filepath, city)
 
-    # reset osmnx time settings
-    ox.settings.overpass_settings = '[out:json][timeout:{timeout}]{maxsize}'
-    
-    # the below don't support historical data - so use current data
-    if landuse:
-        generate_landuse_file(place, green_landuse_fp, green_landuse_tags, green_landuse_cols)
-    if retail:
-        generate_landuse_file(place, retail_fp, retail_tags, retail_cols)
+    try:
+        if custom_OSM_date:
+            ox.settings.overpass_settings = (
+                f'[out:json][timeout:{{timeout}}][date:"{custom_OSM_date}"]{{maxsize}}'
+            )
+        else:
+            ox.settings.overpass_settings = '[out:json][timeout:{timeout}]{maxsize}'
+
+        if amenities:
+            _run_cached_dataset(
+                manifest,
+                manifest_filepath,
+                "bike_amenities",
+                _regional_identity(custom_OSM_date, place, amenities_tags, amenities_cols, "osmnx"),
+                amenities_fp,
+                lambda output: generate_objects_file(place, output, amenities_tags, cols=amenities_cols, objects="bike_amenities"
+                ),
+            )
+        if buildings:
+            _run_cached_dataset(
+                manifest,
+                manifest_filepath,
+                "buildings",
+                _regional_identity(custom_OSM_date, place, buildings_tags, buildings_cols, "osmnx"),
+                buildings_fp,
+                lambda output: generate_landuse_file(place, output, buildings_tags, buildings_cols),
+            )
+        if signals:
+            _run_cached_dataset(
+                manifest,
+                manifest_filepath,
+                "traffic_signals",
+                _regional_identity(custom_OSM_date, place, signals_tags, signals_cols, "osmnx"),
+                signals_fp,
+                lambda output: generate_objects_file(place, output, signals_tags, cols=signals_cols, objects="traffic signals"
+                ),
+            )
+        if landuse:
+            _run_cached_dataset(
+                manifest,
+                manifest_filepath,
+                "green_landuse",
+                _regional_identity(custom_OSM_date, place, green_landuse_tags, green_landuse_cols, "osmnx"),
+                green_landuse_fp,
+                lambda output: generate_landuse_file(place, output, green_landuse_tags, green_landuse_cols
+                ),
+            )
+        if retail:
+            _run_cached_dataset(
+                manifest,
+                manifest_filepath,
+                "retail",
+                _regional_identity(custom_OSM_date, place, retail_tags, retail_cols, "osmnx"),
+                retail_fp,
+                lambda output: generate_landuse_file(place, output, retail_tags, retail_cols),
+            )
+        if ptstops:
+                    manual_file_identity = None
+                    if manual_OSM_query:
+                        try:
+                            manual_stat = os.stat(manual_OSM_query)
+                            manual_file_identity = {
+                                "path": os.path.abspath(manual_OSM_query),
+                                "modified_ns": manual_stat.st_mtime_ns,
+                            }
+                        except FileNotFoundError:
+                            manual_file_identity = {"path": os.path.abspath(manual_OSM_query)}
+                        if custom_OSM_date:
+                            warnings.warn(
+                                "custom_OSM_date cannot be applied to a manually supplied PT query file; "
+                                "its snapshot date must be verified separately.",
+                                RuntimeWarning,
+                                stacklevel=2,
+                            )
+                    pt_identity = _regional_identity(
+                        custom_OSM_date if not manual_OSM_query else None,
+                        city_OSM,
+                        {"routes": ["bus", "tram", "trolleybus"], "admin_levels": [6, 8]},
+                        stops_cols,
+                        "manual_file" if manual_OSM_query else "overpass",
+                        requested_snapshot_date=custom_OSM_date or "current",
+                        manual_file=manual_file_identity,
+                        boundary_source="current_geocoder",
+                    )
+                    if manual_OSM_query:
+                        pt_identity["snapshot_date"] = "unknown_manual_source"
+                    _run_cached_dataset(
+                        manifest,
+                        manifest_filepath,
+                        "pt_stops",
+                        pt_identity,
+                        stops_fp,
+                        lambda output: generate_pt_stops_and_route_file(place=city_OSM,manual_query=manual_OSM_query,output_file_stops=output,custom_OSM_date=custom_OSM_date,
+                        ),
+                    )
+    finally:
+        ox.settings.overpass_settings = previous_overpass_settings
     
 if __name__ == "__main__":
     main()
