@@ -92,7 +92,7 @@ This tool has enabled various research contributions. [@Takayasu:2024] used the 
 
 # AI Usage Disclosure
 
-Generative AI (GitHub Copilot, powered by Claude) was used to assist in creating a first draft of the the software design figure, which was then reviewed and edited by the authors, and in generating the installation instructions. All software design decisions, algorithmic implementations were curated by the authors themselves. 
+Generative AI (GitHub Copilot, powered by Claude) was used to assist in creating a first draft of the software design figure, which was then reviewed and edited by the authors, and in generating the installation instructions. All software design decisions, algorithmic implementations were curated by the authors themselves. 
 
 # Acknowledgements
 
