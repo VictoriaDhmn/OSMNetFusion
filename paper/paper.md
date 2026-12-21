@@ -56,7 +56,7 @@ The framework is composed of three key steps: data retrieval, network enrichment
 
 ![Software design of OSMNetFusion. \label{fig:softwareDesign}](../visualisations/Software_design.png){width=95%}
 
-This Python package can simply be cloned, built, and then imported. The config file contains key parameters that can be set as desired, and a wide range of additional parameters that can be altered, e.g., to change the degree of simplification. This package leverages parallel programming to reduce runtime (if supported by the local machine). 
+The config file contains key parameters that can be set as desired, and a wide range of additional parameters that can be altered, e.g., to change the degree of simplification. This package leverages parallel programming to reduce runtime (if supported by the local machine). 
 
 ## Data retrieval
 
@@ -86,7 +86,7 @@ The consolidation process of the node/edge attributes (including the geometries)
 
 # Research impact statement
 
-This tool has enabled various research contributions. [@Takayasu:2024] used the enriched network of Munich to derive infrastructure-quality along routes. [@Dahmen:2025] built a multi-criteria bicycle routing algorithm on the simplified network, using a wide range of attributes. Bicycle routes generated on this network were used to incorporate bicycle-route quality into mode choice models and to derive additional variables like land-use and PT accessibility/density [@dahmen_modechoice_2024; @Dahmen_IMR], and to study sequence effects along cyclists' routes [@dahmen_2026_sequence]. In these applications, the simplification reduced the Munich network (16~km^2) from 35,434 to
+This tool has enabled various research contributions. [@Takayasu:2024] used the enriched network of Munich to derive infrastructure-quality along routes. [@Dahmen:2025] built a multi-criteria bicycle routing algorithm on the simplified network, using a wide range of attributes. Bicycle routes generated on this network were used to incorporate bicycle-route quality into mode choice models and to derive additional variables like land-use and PT accessibility/density [@dahmen_modechoice_2024; @Dahmen_IMR], and to study sequence effects along cyclists' routes [@dahmen_2026_sequence]. In these applications, the simplification reduced the Munich network (16 km2) from 35,434 to
 12,401 edges (decrease of 69 %; 65% reduction for nodes); and it was also applied to Montreal and Zurich. These examples document use within the authors' research rather than independent adoption. Separately, an independent review of street-network simplification methods discusses `OSMNetFusion` among related toolboxes [@Fleischmann:2025].
 
 # AI Usage Disclosure
