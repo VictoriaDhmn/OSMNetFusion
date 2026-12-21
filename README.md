@@ -2,9 +2,9 @@
 
 ## Overview
 
-**OSMNetFusion**: A **topologically-simplified** OSM network, where **tag-information** is preserved, enriched with additional (open!) data sources - designed to provide a streamlined, **multimodal** network. **The only input required is the location of interest.** 
+**OSMNetFusion**: A **topologically-simplified** OSM network, where **tag-information** is preserved, enriched with additional (open!) data sources - designed to provide a streamlined, **multimodal** transport network. **The only input required is the location of interest.** 
 
-Raw OpenStreetMap networks can be difficult to use directly for multimodal network analysis. Intersections and parallel paths for different transport modes create a complex topology, while simplifying the network can lose useful OSM attributes. OSMNetFusion addresses this by simplifying the topology while combining and preserving link information, facilitating transport analyses.
+Raw OpenStreetMap networks can be difficult to use directly for multimodal transport network analysis. Intersections and parallel paths for different transport modes create a complex topology, while simplifying the network can lose useful OSM attributes. OSMNetFusion addresses this by simplifying the topology while combining and preserving link information, facilitating transport analyses.
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17485918.svg)](https://doi.org/10.5281/zenodo.17485918)
 
