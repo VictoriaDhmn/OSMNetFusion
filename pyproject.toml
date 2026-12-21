@@ -43,7 +43,7 @@ Homepage = "https://github.com/VictoriaDhmn/OSMNetFusion"
 Issues = "https://github.com/VictoriaDhmn/OSMNetFusion/issues"
 
 [project.scripts]
-runSimplification = "osmnetfusion.runSimplification:main"
+runSimplification = "osmnetfusion.runSimplification:runSimplification"
 
 [tool.setuptools.packages.find]
 where = ["src"]
