@@ -13,7 +13,7 @@ authors:
     orcid: 0009-0004-0392-2526
     corresponding: true # (This is how to denote the corresponding author)
     # equal-contrib: true
-    affiliation: 1 # (Multiple affiliations must be quoted)
+    affiliation: "1,2" # (Multiple affiliations must be quoted)
   - name: Klaus Bogenberger
     orcid: 0000-0003-3868-9571
     corresponding: false # (This is how to denote the corresponding author)
@@ -26,6 +26,8 @@ authors:
 affiliations:
  - name: Chair of Traffic Engineering and Control, Technical University of Munich, Germany
    index: 1
+ - name: Institute of Cartography and Geoinformation, ETH Zurich, Switzerland
+   index: 2
 date: 16 June 2026
 bibliography: paper.bib
 
